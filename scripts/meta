@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+import argparse
+import subprocess
+import re
+import tomllib
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+repos = tomllib.loads((root / "repos.toml").read_text())["repos"]
+parser = argparse.ArgumentParser()
+parser.add_argument("command", choices=["status", "dev-link", "check", "bump"])
+parser.add_argument("repo", choices=repos, nargs="?")
+parser.add_argument("tag", nargs="?")
+parser.add_argument("--off", action="store_true")
+args = parser.parse_args()
+if args.command == "bump":
+    if args.repo != "nal-common" or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", args.tag or ""):
+        parser.error("expected bump nal-common vX.Y.Z")
+    dep = root / args.repo
+    subprocess.run(["git","rev-parse","--verify",f"refs/tags/{args.tag}^{{commit}}"],cwd=dep,check=True)
+    for name in repos:
+        manifest = root/name/"Cargo.toml"
+        if name == args.repo or not manifest.exists():
+            continue
+        lines = manifest.read_text().splitlines(keepends=True)
+        for i,line in enumerate(lines):
+            if f'git = "{repos[args.repo]["remote"]}"' in line:
+                lines[i]=re.sub(r'tag = "v[0-9.]+"',f'tag = "{args.tag}"',line)
+        manifest.write_text("".join(lines))
+        subprocess.run(["cargo","metadata","--format-version","1"],cwd=manifest.parent,stdout=subprocess.DEVNULL,check=True)
+    raise SystemExit(0)
+if args.command == "dev-link" and args.repo in (None,"nal-lab","nal-common"):
+    parser.error("dev-link requires a consumer repo")
+if args.tag or (args.off and args.command != "dev-link"):
+    parser.error("unexpected argument")
+for name in [args.repo] if args.repo else repos:
+    repo = root / repos[name]["path"]
+    if not repo.exists() and name == "nal-lab":
+        print("nal-lab deferred")
+        continue
+    if not (repo / ".git").is_dir():
+        raise SystemExit(f"missing independent repo: {repo}")
+    if args.command == "status":
+        tags = subprocess.check_output(["git","tag","--sort=-version:refname"],cwd=repo,text=True).splitlines()
+        manifest = tomllib.loads((repo/"Cargo.toml").read_text())
+        deps = manifest["workspace"].get("dependencies", {})
+        pins = sorted({v["tag"] for v in deps.values() if isinstance(v,dict) and "tag" in v})
+        print(name, "release", next(iter(tags), "unreleased"), "dependency tags", ",".join(pins) or "none", flush=True)
+        subprocess.run(["git", "status", "--short", "--branch"], cwd=repo, check=True)
+    elif args.command == "check":
+        manifest = tomllib.loads((repo/"Cargo.toml").read_text())
+        dependencies = manifest["workspace"].get("dependencies", {})
+        permissible = {"nal-common"} if name != "nal-common" else set()
+        if name in ("nal-broker","nal-agent"):
+            permissible.add("nal-winbase")
+        baseline = tomllib.loads((root/"nal-common/deps-baseline.toml").read_text())["dependencies"]
+        for crate, value in dependencies.items():
+            if crate in baseline and (value if isinstance(value,str) else value.get("version")) != baseline[crate]:
+                raise SystemExit(f"{name}: {crate} baseline mismatch")
+            if isinstance(value,dict) and "git" in value:
+                source = next((k for k,v in repos.items() if v["remote"]==value["git"]),None)
+                if source in repos and (source not in permissible or "tag" not in value):
+                    raise SystemExit(f"{name}: invalid dependency on {source}")
+        if (root / "rust-toolchain.toml").read_bytes() != (repo / "rust-toolchain.toml").read_bytes():
+            raise SystemExit(f"{name}: toolchain mismatch")
+        if subprocess.check_output(["git","ls-files",".cargo/config.toml"],cwd=repo):
+            raise SystemExit(f"{name}: tracked developer override")
+    elif name != "nal-common":
+        config = repo / ".cargo/config.toml"
+        config.parent.mkdir(exist_ok=True)
+        common = root / "nal-common"
+        entries = [f'[patch."{repos["nal-common"]["remote"]}"]']
+        for crate in sorted((common / "crates").iterdir()):
+            entries.append(f'{crate.name} = {{ path = "{crate}" }}')
+        content = "\n".join(entries) + "\n"
+        if config.exists() and config.read_text() != content:
+            raise SystemExit(f"{name}: existing config differs")
+        if args.off:
+            config.unlink(missing_ok=True)
+        else:
+            config.write_text(content)

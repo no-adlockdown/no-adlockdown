@@ -1,0 +1,29 @@
+[repos.nal-common]
+path = "nal-common"
+remote = "https://github.com/no-adlockdown/nal-common.git"
+branch = "main"
+role = "contracts"
+
+[repos.nal-winbase]
+path = "nal-winbase"
+remote = "https://github.com/no-adlockdown/nal-winbase.git"
+branch = "main"
+role = "Windows platform"
+
+[repos.nal-server]
+path = "nal-server"
+remote = "https://github.com/no-adlockdown/nal-server.git"
+branch = "main"
+role = "policy server"
+
+[repos.nal-agent]
+path = "nal-agent"
+remote = "https://github.com/no-adlockdown/nal-agent.git"
+branch = "main"
+role = "Windows agent"
+
+[repos.nal-broker]
+path = "nal-broker"
+remote = "https://github.com/no-adlockdown/nal-broker.git"
+branch = "main"
+role = "privilege broker"
