@@ -1,0 +1,26 @@
+# NAL 사용 안내서
+
+이 판본은 **제한된 시험 운영**을 위한 안내서입니다. 사내 지원 담당자에게 부여받은 역할과 담당 단말 범위에서만 사용하세요.
+
+## 역할별 시작점
+
+- [관리자와 감사 담당자 — 로그인, 운영 현황, 지원번호와 로그 검색](console.md)
+
+## 판본과 검증 범위
+
+같은 버전 번호를 가진 이전 설치본과 구별하려면 아래 커밋을 대조하세요. 대표 저장소는 문서 작업을 시작한 시점입니다.
+
+| 구성 요소 | 기준 커밋 |
+|---|---|
+| no-adlockdown | [f2d252d062539eba381882817083b6bfdbdd6306](https://github.com/no-adlockdown/no-adlockdown/commit/f2d252d062539eba381882817083b6bfdbdd6306) |
+| nal-server | [84cef7e37f2c33478dff190c722dd4589e253510](https://github.com/no-adlockdown/nal-server/commit/84cef7e37f2c33478dff190c722dd4589e253510) |
+| nal-agent | [4676f6c451637e5c9f1651ce3d3f0b8437e8bc9c](https://github.com/no-adlockdown/nal-agent/commit/4676f6c451637e5c9f1651ce3d3f0b8437e8bc9c) |
+| nal-broker | [df207ad4e54c423b78cba7d964c8e03ea2566a75](https://github.com/no-adlockdown/nal-broker/commit/df207ad4e54c423b78cba7d964c8e03ea2566a75) |
+| nal-common | [d331370bc1150f72148b5812108aeb200f070523](https://github.com/no-adlockdown/nal-common/commit/d331370bc1150f72148b5812108aeb200f070523) |
+| nal-winbase | [d9331dd83c5b0d9da45a1824ab92c6b41cf0d187](https://github.com/no-adlockdown/nal-winbase/commit/d9331dd83c5b0d9da45a1824ab92c6b41cf0d187) |
+
+2026년 12월 15일 UTC에 위 소스와 각 Cargo.lock으로 v0.3.0 릴리스 구성을 새로 빌드했습니다. Linux 서버와 Windows x64 프로그램을 구분해 확인했습니다. 빌드 성공만으로 설치·서명·단말 실행까지 검증되지는 않습니다.
+
+웹 화면은 Ubuntu 24.04.5에서 실행한 정책 서버에 Chromium 160.0.8195.19로 접속해 찍었습니다. 브라우저 창은 1280 × 850이며 계정 영역을 제외하고 본문을 담았습니다. 이 환경은 별도 신뢰 저장소와 일회용 시험 인증서, 빈 데이터베이스를 사용합니다.
+
+장기 가용성, 독립 장애 영역 간 전환, 동일 PC 복수 사용자, 실제 고대비·배율·보조기기 사용과 별도 참여자 평가는 추가 검증이 필요합니다. [운영 검증 기준](../architecture/operations-validation.md)을 함께 확인하세요.
