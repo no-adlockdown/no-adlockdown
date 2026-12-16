@@ -22,11 +22,12 @@
 | 구성 요소 | 확인한 소스 | 이번에 확인한 범위 |
 |---|---|---|
 | 관리 콘솔 | [nal-server · e80f0f5](https://github.com/no-adlockdown/nal-server/commit/e80f0f5248c825119e727a32ac3d9369a0909dc8) | AD 로그인, 여섯 메뉴, 단말 상세와 필터, 검토 대기, 이벤트 검색, 감사 체인 검증과 로그아웃 |
-| Windows 사용자 창 | [nal-broker · e2f6911](https://github.com/no-adlockdown/nal-broker/commit/e2f6911c210f2a62d904a7fc0c59cfa84cc873d1) | Windows 10·11에 설치된 시험 서명 트레이에서 파일과 폴더 요청 양식, 빈 결재함 확인 |
+| Windows 결재함 | [nal-broker · e8ea78c](https://github.com/no-adlockdown/nal-broker/commit/e8ea78c642cd1feadf97a470c3a370edb012e39e) | Windows 10·11 표준 사용자 세션에서 선택·스크롤·상태 표시 확인. [같은 파일명 구별](request.md#내-결재-요청)과 [전송 대기 확인](request.md#전송-대기) |
+| Windows 파일·폴더 양식과 동의 | [nal-broker · e2f6911](https://github.com/no-adlockdown/nal-broker/commit/e2f6911c210f2a62d904a7fc0c59cfa84cc873d1) | 앞서 캡처한 설치본의 신청 양식과 빈 목록, 별도 시험의 동의 화면 |
 | 단말 에이전트 | [nal-agent · 4676f6c](https://github.com/no-adlockdown/nal-agent/commit/4676f6c451637e5c9f1651ce3d3f0b8437e8bc9c) | 기존 설치 유지, 두 단말의 보고와 이벤트 수신 확인 |
 
 - **설치본 화면**은 시험 랩의 웹 콘솔과 표준 사용자 데스크톱에서 캡처했습니다. 단말명, 계정 식별자, 내부 경로와 요청 번호가 나타나는 곳은 공개 범위에서 제외했습니다.
-- **시험 데이터**라고 적힌 장면은 같은 소스의 별도 시험에서 상태를 재현했습니다. Windows 동의 창은 실제 운영체제에서 [시험용 전송 함수](https://github.com/no-adlockdown/nal-broker/blob/e2f6911c210f2a62d904a7fc0c59cfa84cc873d1/crates/win-tray/src/native/consent_tests.rs)를 사용했습니다. 이번 화면 점검 중에는 결재를 제출하거나 권한을 부여하지 않았습니다.
+- **시험 데이터**라고 적힌 장면은 각 화면의 기준 소스에서 상태를 재현했습니다. 목록의 결재 대기·승인·반려·전송 대기 화면은 [결재함 시험](https://github.com/no-adlockdown/nal-broker/blob/e8ea78c642cd1feadf97a470c3a370edb012e39e/crates/win-tray/src/native/consent_tests.rs)에서 캡처했습니다. Windows 동의 창은 실제 운영체제에서 [시험용 전송 함수](https://github.com/no-adlockdown/nal-broker/blob/e2f6911c210f2a62d904a7fc0c59cfa84cc873d1/crates/win-tray/src/native/consent_tests.rs)를 사용했습니다. 이번 화면 점검 중에는 결재를 제출하거나 권한을 부여하지 않았습니다.
 - **이전 판본**의 심사, 실행 영수증과 복구 사례는 당시의 검증 기록입니다. 새 화면과 이름이 다르면 각 장의 현재 안내를 따르세요. 장기 가용성과 정식 배포 적합성은 [운영 검증 기준](../architecture/operations-validation.md)에서 확인합니다.
 
 ## 이전 판본의 실습 기록
