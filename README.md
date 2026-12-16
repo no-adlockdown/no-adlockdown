@@ -2,7 +2,7 @@
 
 Windows 10/11의 실행 정책, 권한 상승 승인(EPM), NTFS 접근 권한을 중앙 관리하는 Rust 프로젝트입니다. 별도 커널 드라이버 없이 Windows 내장 정책 엔진을 사용하며, 관리자는 웹 콘솔에서 정책을 게시하고 승인 요청과 감사 이벤트를 확인합니다.
 
-[한국어 사용 안내서](docs/manual/README.md)
+[한국어 사용 안내서](docs/manual/README.md) · [파일과 폴더 권한 신청](docs/manual/request.md) · [관리 콘솔 첫 점검](docs/manual/console.md)
 
 ## 저장소
 
