@@ -1,4 +1,32 @@
-# 파트별 레포 분할 구조와 M0~M1 초안 구현 순서
+# 공개 저장소 구성과 의존 관계
+
+[기술 스택과 작동 원리](../architecture.md) · [저장소별 크레이트와 커밋](rust-workspace.md#공개-소스-기준)
+
+상위 메타 저장소에는 문서, [저장소 목록](../../repos.toml), [관리 도구](../../scripts/meta)가 있습니다. 목록에 있는 다섯 개의 Rust 저장소는 각각 자체 Git 이력과 Cargo 워크스페이스를 갖습니다. 상위 저장소의 `git status`에는 하위 저장소의 수정 내용이 나타나지 않습니다.
+
+| 변경할 내용 | 담당 저장소 | 함께 확인할 부분 |
+|---|---|---|
+| Protobuf, 서명된 메시지, 정책 변환 | `nal-common` | 서버·에이전트·브로커 간 호환성과 테스트 벡터 |
+| Windows 파일 및 토큰, ACL, 명명된 파이프 | `nal-winbase` | 두 Windows 서비스와 사용자 도구 |
+| 관리 API와 웹 화면, AD 연동 | `nal-server` | 내장 웹 자산, SQLite 마이그레이션과 단말 RPC |
+| 정책 적용, 이벤트 수집, 독립 복구 | `nal-agent` | 대상 Windows 빌드와 브로커 활성화 |
+| 실행 검증과 승인, 트레이 | `nal-broker` | 사용자 세션, 실행 영수증과 에이전트 인계 |
+
+## 개발 환경 확인
+
+Python 3.11 이상에서 메타 저장소 루트를 기준으로 실행합니다. 먼저 `repos.toml`의 경로에 각 저장소가 있어야 합니다.
+
+```sh
+scripts/meta status
+scripts/meta check
+```
+
+`status`로 브랜치와 작업 트리 상태, 태그를 확인합니다. `check`는 워크스페이스 의존성과 툴체인, 추적된 로컬 Cargo 설정을 점검합니다. 지원 명령과 인자는 체크아웃한 버전에서 `scripts/meta --help`로 확인할 수 있습니다. [일반 빌드와 테스트](rust-workspace.md#빌드와-검증) · [운영 검증 재현](operations-validation.md#재현)
+
+아래 기록에는 최초에 계획한 랩 저장소, 빌드 자동화와 명령 후보가 포함됩니다. 현재 공개 저장소와 도구의 범위는 위 링크를 따릅니다.
+
+<details>
+<summary>초기 설계와 검토 항목 보기 · 2026년 12월 5일</summary>
 
 - 상위 문서: [architecture.md](../architecture.md)
 - 반영한 지시 (2026-12-05): "home 아래에 프로젝트 폴더를 두고 프로젝트의 각 파트별로 레포를 분할해서 진행"
@@ -54,7 +82,7 @@
 **경계 판단 기준**
 
 - **변경 속도가 다른 것은 나눈다.** 계약(proto, 모델)은 느리게, Windows FFI 래퍼는 M0~M2 동안 빠르게 바뀐다. 그래서 `win-common`을 `nal-common`에 넣지 않고 `nal-winbase`로 뺐다. 계약 레포의 태그가 FFI 수정 때문에 자주 올라가지 않게 하기 위해서다.
-- **신뢰 경계가 다른 것은 나눈다.** 에이전트(네트워크·파싱)와 브로커(토큰 발급)는 서로 다른 레포여서 리뷰와 보안 테스트 범위가 분명해진다([architecture.md A13](../architecture.md#2-이-설계서의-핵심-결정-요약)).
+- **신뢰 경계가 다른 것은 나눈다.** 에이전트(네트워크·파싱)와 브로커(토큰 발급)는 서로 다른 레포여서 리뷰와 보안 테스트 범위가 분명해진다([초기 설계 A13](https://github.com/no-adlockdown/no-adlockdown/blob/9f06d3ca2b84e5ffe38b89482ea923b62094b84e/docs/architecture.md#2-이-설계서의-핵심-결정-요약)).
 - **통합 관심사는 한곳에.** MSI는 에이전트와 브로커 양쪽의 바이너리가 필요하므로 어느 한쪽이 아니라 `nal-lab`이 버전 조합을 고정해 만든다.
 
 ## 4. 의존성과 버전 관리
@@ -228,3 +256,5 @@ flowchart TD
 | 메타 레포(`~/no-adlockdown`)에 커밋 없음, `docs/`와 `infra/` 존재 | 메타 레포 첫 커밋에 `docs/`를 넣는다. `infra/`는 랩 작업자가 정리를 마친 시점에 `nal-lab`으로 옮긴다(이 문서 작성자는 `infra/`를 건드리지 않음) |
 | [rust-workspace.md](rust-workspace.md)의 단일 워크스페이스 배치 | 크레이트 목록·스택·테스트 계층은 유효. 디렉터리 배치만 이 문서 §3으로 대체 |
 | `docs/architecture/spikes/` | 스파이크 결과 문서는 메타 레포 `docs/`에 둔다(레포 횡단 결정 근거이므로) |
+
+</details>

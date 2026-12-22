@@ -1,16 +1,18 @@
-# 단계별 구현 로드맵과 Proxmox 4노드 랩 검증 계획
+# 초기 구현 로드맵과 Proxmox 4노드 랩 검증 계획
+
+> [!NOTE]
+> 아래 일정과 검증 항목은 구현 전 계획입니다. 공개 구현은 [SQLite 기반 정책 서버](policy-server.md)와 [로컬 그룹 정책을 사용하는 AppLocker 경로](windows-compat.md)를 사용합니다. Windows 10·11의 실제 시험 범위는 [사용 안내서](../manual/README.md#판본과-검증-범위)와 [운영 검증 결과](operations-validation.md)에 정리했습니다.
 
 - 상위 문서: [architecture.md](../architecture.md)
 - 랩 구축 문서: 비공개 통합 랩 문서 (다른 작업자 소관. 이 문서는 그 구성을 전제로 검증 계획만 정한다)
 
 ## 1. 랩 구성 (infra/proxmox와의 대응)
 
-| VMID (현재) | 이름 | OS | NAL 역할 | 비고 |
-|---|---|---|---|---|
-| 106 | `ad-dc` | Windows Server 2019 (평가판) | AD DS, DNS, (추가 권장) AD CS | 도메인 예시 `lab.example.test` |
-| 107 | `policy-srv` | Ubuntu Server 24.04 | `policy-server`, PostgreSQL 16 | 스냅샷 가능 |
-| 108 | `win11-client` | Windows 11 Enterprise (평가판) 26H2, vTPM | 에이전트·브로커 (Win11 경로: `CiToolDeployer`) | 스냅샷 불가, 전체 백업으로 기준점 |
-| 109 | `win10-client` | Windows 10 Enterprise (ISO 확보 대기), vTPM | 에이전트·브로커 (Win10 경로: `CspBridgeDeployer`) | 스냅샷 불가, 전체 백업으로 기준점 |
+| 시험 역할 | 운영체제 | 검증 대상 |
+|---|---|---|
+| 도메인 컨트롤러 | Windows Server 2019 | AD DS, DNS, LDAPS 인증 |
+| 중앙 정책 서버 | Ubuntu Server 24.04 | `policy-server`, 관리 웹 콘솔, SQLite |
+| 사용자 PC 두 대 | Windows 10과 Windows 11 Enterprise | 에이전트, 브로커, 실행 정책과 파일 권한, 복구 |
 
 ### 1.1 NAL 검증을 위해 랩에 추가로 필요한 준비 (랩 담당과 조율)
 
@@ -161,7 +163,7 @@ flowchart LR
 
 | 위험 | 대응 |
 |---|---|
-| Win10 ISO 미확보 (랩 README 기준) | Win11 경로로 M0~M1을 먼저 진행. Win10 전용 항목(S1·S2의 CSP Bridge)은 ISO 확보 즉시 실행 |
+| Windows 빌드별 적용 경로 차이 | 같은 정책을 두 OS에서 각각 적용하고 [WDAC와 AppLocker 결과](windows-compat.md)를 확인 |
 | Pro 에디션 미검증 (Q5) | M2 전에 결정 |
 | 평가판 만료 | L-7 일정표, 만료 전 기준점 백업 |
 | 클라이언트 스냅샷 불가 | 감사 모드 우선 자동화, 강제 모드는 백업 후 수동 |

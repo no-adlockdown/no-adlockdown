@@ -1,4 +1,37 @@
-# 정책 모델, 통신 프로토콜, 서명·오프라인 설계
+# 정책 모델과 통신 프로토콜
+
+[전체 구성](../architecture.md) · [서버와 역할](policy-server.md) · [Windows 에이전트](windows-agent.md) · [확인한 소스](rust-workspace.md#공개-소스-기준)
+
+## 현재 v2 통신 흐름
+
+서버가 제공하는 RPC는 [AgentGateway 정의](https://github.com/no-adlockdown/nal-common/blob/d331370bc1150f72148b5812108aeb200f070523/proto/agent_gateway.proto#L22)에 있고, 정책·승인서·영수증의 필드는 [v2 메시지](https://github.com/no-adlockdown/nal-common/blob/d331370bc1150f72148b5812108aeb200f070523/proto/m2.proto)에 있습니다. 아래는 등록된 단말이 실제로 사용하는 주요 경로입니다.
+
+| 작업 | 호출과 결과 |
+|---|---|
+| 단말 상태와 적용 결과 | `Heartbeat`가 현재 정책 버전, 기능과 영수증을 전달하고 서버에서 서명한 시간 정보를 받습니다. |
+| 정책 갱신 | 에이전트가 `GetBundleV2`로 새 정책 원본 또는 변경 없음 응답을 받습니다. |
+| 신청과 결재 | `RequestApproval`로 접수하고 `GetDecision`으로 결정과 리비전을 확인합니다. 단기 실행 승인에는 서명된 `Grant`가 포함됩니다. |
+| 실행 및 감사 이벤트 | `ReportEvents`가 단말별 이벤트 묶음을 전송하고 마지막 수신 순번과 해시를 확인합니다. |
+| PC 내부 통신 | 사용자는 브로커에 요청합니다. 두 서비스는 [Internal.v2](https://github.com/no-adlockdown/nal-common/blob/d331370bc1150f72148b5812108aeb200f070523/proto/internal_v2.proto)로 정책 원본, 결정, 영수증을 교환합니다. |
+
+브라우저는 별도 HTTPS 관리 API인 `/api/v2`를 사용합니다. 단말과 서버 간에는 등록 뒤 상호 TLS로 상대를 확인합니다. 정책 묶음, 실행 승인서와 복구 매니페스트는 용도별 Ed25519 서명으로 검증합니다.
+
+## 같은 정책을 다시 받았을 때
+
+| 단말이 수신한 정책 | 처리 |
+|---|---|
+| 검증을 통과한 새 버전 | 원본과 해시를 저장하고 적용을 준비합니다. |
+| 같은 버전·같은 해시 | 중단됐던 적용을 이어가거나 이미 적용된 결과를 다시 확인합니다. |
+| 더 낮은 버전 또는 같은 버전의 다른 해시 | 거부합니다. |
+
+브로커는 Windows 적용 결과가 확인되기 전에는 준비 중인 정책으로 실행하지 않습니다. 단기 실행에는 현재 정책에 맞는 승인서와 유효한 시간 정보가 필요합니다. 초기 초안에서 검토한 오프라인 일회용 코드는 현재 단기 승인 경로에 포함되지 않습니다.
+
+[정책 검증](https://github.com/no-adlockdown/nal-common/blob/d331370bc1150f72148b5812108aeb200f070523/crates/common-crypto/src/m2.rs#L81) · [승인서 검증](https://github.com/no-adlockdown/nal-common/blob/d331370bc1150f72148b5812108aeb200f070523/crates/common-crypto/src/m2.rs#L192) · [결재 동기화](https://github.com/no-adlockdown/nal-agent/blob/4676f6c451637e5c9f1651ce3d3f0b8437e8bc9c/crates/win-agent/src/sync_v2.rs#L39) · [브로커 활성화](https://github.com/no-adlockdown/nal-broker/blob/e8ea78c642cd1feadf97a470c3a370edb012e39e/crates/win-broker/src/windows/ledger.rs#L153)
+
+아래는 구현 전 제안입니다. 메시지 필드, API 경로와 역할 이름은 위 공개 소스를 기준으로 확인하세요.
+
+<details>
+<summary>초기 설계와 검토 항목 보기 · 2026년 12월 5일</summary>
 
 - 상위 문서: [architecture.md](../architecture.md)
 - 관련: [windows-compat.md §4](windows-compat.md#4-applocker와-wdac의-역할-분담과-충돌-방지) (WDAC·AppLocker 컴파일 대응표), [policy-server.md](policy-server.md), [windows-agent.md](windows-agent.md)
@@ -266,7 +299,7 @@ service AgentGateway {
 
 ### 5.4 관리 API (요약)
 
-`/api/v1/` 아래: `policies`, `policies/{id}/revisions`, `revisions/{id}/publish`(작성자 ≠ 게시자 옵션), `rules/lint`, `host-groups`, `hosts`, `hosts/{id}/commands`, `approvals`, `approvals/{id}/decision`, `discovery/inventory`, `discovery/suggestions`, `events`(질의), `directory/status`, `enrollment-tokens`, `keys/certs`(오프라인 루트가 서명한 KeyCert 업로드), `offline-codes`(M3). 역할: `SuperAdmin`, `PolicyAuthor`, `Publisher`, `Approver`, `Helpdesk`, `Auditor`. 상세는 [policy-server.md §6](policy-server.md#6-관리-api와-rbac).
+`/api/v1/` 아래: `policies`, `policies/{id}/revisions`, `revisions/{id}/publish`(작성자 ≠ 게시자 옵션), `rules/lint`, `host-groups`, `hosts`, `hosts/{id}/commands`, `approvals`, `approvals/{id}/decision`, `discovery/inventory`, `discovery/suggestions`, `events`(질의), `directory/status`, `enrollment-tokens`, `keys/certs`(오프라인 루트가 서명한 KeyCert 업로드), `offline-codes`(M3). 역할: `SuperAdmin`, `PolicyAuthor`, `Publisher`, `Approver`, `Helpdesk`, `Auditor`. 상세는 [초기 서버 설계](https://github.com/no-adlockdown/no-adlockdown/blob/9f06d3ca2b84e5ffe38b89482ea923b62094b84e/docs/architecture/policy-server.md#6-관리-api와-rbac).
 
 ## 6. 오프라인 캐시와 시간 조작 대응
 
@@ -331,3 +364,5 @@ stateDiagram-v2
 | 번들 | 호스트 그룹별 단조 증가 |
 | 에이전트 ↔ 서버 호환 | 서버는 직전 2개 에이전트 마이너 버전을 지원 |
 | 브로커 IPC | `NAL.Broker.v1` 파이프 이름에 주 버전 |
+
+</details>

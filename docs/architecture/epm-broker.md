@@ -1,4 +1,25 @@
-# 유저 모드 EPM 브로커와 클라이언트 UX
+# Windows 실행 브로커와 사용자 도구
+
+[전체 구성](../architecture.md) · [신청 절차](../manual/request.md) · [승인 후 실행](../manual/run.md) · [확인한 소스](rust-workspace.md#공개-소스-기준)
+
+`nal-tray.exe`가 신청과 결재 현황을 표시하고 `nal-run.exe`가 명령줄에서 요청을 보냅니다. LocalSystem 서비스 `NalBroker`는 사용자용 명명된 파이프에서 실제 요청자와 세션을 확인합니다. 정책과 결재 결과는 `NalAgent`와 연결한 서비스 전용 파이프로 받습니다.
+
+## 일회성 실행 승인을 받은 경우
+
+1. 사용자가 탐색기에서 프로그램과 인자를 지정합니다. 브로커는 파일과 사용자 정보를 수집하고, 에이전트는 서버에 신청한 뒤 결재 결과를 조회합니다.
+2. 브로커가 서명된 승인서를 설치하면 트레이에서 해당 요청을 선택해 실행할 수 있습니다. 사용자가 실행을 요청할 때 브로커는 활성 정책의 해시, 단말·사용자·세션, 최종 경로, 볼륨과 파일 ID, 전체 SHA-256과 인자를 다시 대조합니다.
+3. 동의가 필요하면 서명을 확인한 트레이가 높은 무결성 수준(High IL)의 확인 창을 표시합니다. 동의 취소는 사용 횟수 차감 전에 처리됩니다.
+4. 브로커가 정책과 만료 여부를 다시 확인하고 사용 횟수를 원장에 기록합니다. 상승 실행에는 같은 사용자 SID를 유지하는 Windows S4U 토큰을 사용합니다. 프로세스를 일시 중단 상태로 생성하고 이미지 식별자를 확인한 뒤 실행을 재개합니다.
+5. 브로커는 프로세스 ID 또는 실패 결과를 기록합니다. 차감 이후 실행이 실패하면 일회권은 이미 소진된 상태입니다. [설치·차감·실패 구분](../architecture.md#단기-실행)을 참고하세요.
+
+직접 허용된 실행은 해당 규칙을 따릅니다. 단기 승인서가 필요한 규칙은 서버의 유효한 서명 시각과 남은 횟수 등 실행 조건도 충족해야 합니다. 연결이 끊겼을 때 트레이에 남은 목록은 조회용입니다.
+
+[요청과 실행 검증](https://github.com/no-adlockdown/nal-broker/blob/e8ea78c642cd1feadf97a470c3a370edb012e39e/crates/win-broker/src/windows/service/m2_service.rs#L749) · [토큰 구성](https://github.com/no-adlockdown/nal-broker/blob/e8ea78c642cd1feadf97a470c3a370edb012e39e/crates/win-broker/src/windows/token.rs#L170) · [프로세스 실행](https://github.com/no-adlockdown/nal-broker/blob/e8ea78c642cd1feadf97a470c3a370edb012e39e/crates/win-broker/src/windows/launch.rs#L245) · [실행 영수증](https://github.com/no-adlockdown/nal-broker/blob/e8ea78c642cd1feadf97a470c3a370edb012e39e/crates/win-broker/src/m2/receipts.rs#L78)
+
+아래 기록은 구현 전 검토한 토큰 대안, UI와 통신 설계입니다. 현재 지원 범위는 위 절차와 [브로커 배포 안내](https://github.com/no-adlockdown/nal-broker/blob/e8ea78c642cd1feadf97a470c3a370edb012e39e/README.md)를 기준으로 확인하세요.
+
+<details>
+<summary>초기 설계와 검토 항목 보기 · 2026년 12월 5일</summary>
 
 - 상위 문서: [architecture.md](../architecture.md)
 - 관련: [threat-model.md](threat-model.md), [windows-compat.md](windows-compat.md), [policy-model-and-protocol.md](policy-model-and-protocol.md)
@@ -242,3 +263,5 @@ Windows 보안 로그의 4696(1차 토큰 할당), 4624(S4U 로그온, 로그온
 | 반출 모드 상승 수단 (E2 또는 E3) | Q1 결정 후 |
 | 확인 UI를 보안 데스크톱에 띄울지 | M3 |
 | 스크립트(.ps1/.bat) 상승: 스테이징 후 고정 호스트 실행 | M3 |
+
+</details>

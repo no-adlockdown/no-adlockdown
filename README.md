@@ -2,7 +2,19 @@
 
 Windows 10/11의 실행 정책, 권한 상승 승인(EPM), NTFS 접근 권한을 중앙 관리하는 Rust 프로젝트입니다. 별도 커널 드라이버 없이 Windows 내장 정책 엔진을 사용하며, 관리자는 웹 콘솔에서 정책을 게시하고 승인 요청과 감사 이벤트를 확인합니다.
 
-[한국어 사용 안내서](docs/manual/README.md) · [파일과 폴더 권한 신청](docs/manual/request.md) · [관리 콘솔 첫 점검](docs/manual/console.md)
+[기술 스택과 작동 원리](docs/architecture.md) · [한국어 사용 안내서](docs/manual/README.md) · [파일과 폴더 권한 신청](docs/manual/request.md) · [관리 콘솔 첫 점검](docs/manual/console.md)
+
+## 어떻게 동작하나요?
+
+관리자는 Linux 서버의 웹 콘솔에서 정책을 검토하고 발행합니다. Windows의 에이전트가 서명된 정책을 받아 적용하고, 브로커가 권한 상승 요청을 실행 직전에 다시 확인합니다.
+
+| 사용자에게 필요한 작업 | 처리 방식 |
+|---|---|
+| 프로그램 실행 | WDAC가 PC 전체의 실행을 통제하고 AppLocker가 사용자·그룹별 규칙을 적용합니다. 감사 모드에서는 차단 대상을 기록하고 강제 모드에서는 차단합니다. |
+| 한 번만 관리자 권한으로 실행 | 이미 적용된 규칙 안에서 단기 승인을 발급합니다. 사용자가 실행을 선택하면 브로커가 파일과 인자를 대조하고 해당 프로그램을 높은 권한으로 시작합니다. |
+| 폴더 읽기 또는 수정 | 승인한 변경을 정책으로 발행하면 에이전트가 등록된 경로의 NTFS 접근 권한을 조정합니다. 만료되면 남은 권한을 다시 계산합니다. |
+
+[구성도와 처리 과정](docs/architecture.md#시스템-구성) · [개발 환경과 의존성](docs/architecture/rust-workspace.md) · [시험 운영 범위](docs/architecture/operations-validation.md)
 
 ## 저장소
 
