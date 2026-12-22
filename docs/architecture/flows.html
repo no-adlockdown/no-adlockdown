@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>NAL 기능별 처리 과정</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  color-scheme: light dark;
+  --paper: #fff;
+  --ink: #191b21;
+  --a: #245fbc;
+  --b: #077765;
+  --edge: color-mix(in srgb,var(--ink) 52%,var(--paper));
+  --rule: color-mix(in srgb,var(--ink) 23%,var(--paper));
+  --side: color-mix(in srgb,var(--ink) 7%,var(--paper));
+  --hint: color-mix(in srgb,var(--ink) 78%,var(--paper))
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root { --paper:#1b1d21; --ink:#f7f7f8; --a:#89baff; --b:#62dfc7 }
+}
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.65 system-ui,sans-serif; word-break:keep-all; overflow-wrap:anywhere }
+main { max-width:970px; margin:auto; padding:clamp(16px,5vw,52px) }
+h1 { margin:0 0 18px; font-size:clamp(23px,4vw,34px); letter-spacing:-.04em }
+h1 span { font-size:.65em; letter-spacing:0; padding:.12em .35em; border-radius:5px; color:#191b21; background:#ffe300; vertical-align:.11em }
+fieldset { padding:0; margin:0; border:0; min-width:0; font-size:0 }
+legend, input { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+label { display:inline-flex; align-items:center; padding:7px 13px; min-height:44px; margin:0 3px 3px 0; font-size:15px; cursor:pointer; border-radius:9px }
+label:hover { background:var(--side) }
+input:checked + label { background:var(--ink); color:var(--paper); font-weight:650 }
+input:focus-visible + label { outline:2px solid var(--a); outline-offset:2px }
+section { display:none; font-size:16px }
+section h2 { display:none }
+p { margin:0 0 14px }
+@media (forced-colors:active) { input:checked + label { text-decoration:underline 3px } }
+#publish:checked ~ #panel-publish,
+#login:checked ~ #panel-login,
+#run:checked ~ #panel-run,
+#acl:checked ~ #panel-acl,
+#audit:checked ~ #panel-audit { display:block }
+.flow{display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,14%) minmax(0,1fr) minmax(72px,14%) minmax(0,1fr);align-items:start;margin:28px 0;--art:clamp(92px,17vw,138px)}
+.unit{display:grid;justify-items:center;min-width:0;text-align:center}
+.pic{width:100%;height:var(--art);display:block;overflow:visible;color:var(--a)}
+.unit:last-child .pic{color:var(--b)}
+.cap{min-width:0;margin-top:8px}
+.cap strong{display:block;font-size:16px;font-weight:600}
+.cap span,.link span{display:block;font-size:13px;color:var(--hint);line-height:1.5}
+.cap span{margin-top:2px}
+.link{height:var(--art);display:flex;align-items:center;justify-content:center;position:relative;color:var(--edge)}
+.link span{position:absolute;text-align:center;bottom:calc(50% + 7px);min-width:max-content}
+.link svg{height:14px;width:96%;flex-shrink:0}
+.summary{display:flex;align-items:baseline;gap:12px;border-top:1px solid var(--rule);padding:12px 4px 5px;font-size:13px}
+.summary strong{font-size:13px;flex:none;color:var(--hint);font-weight:500}
+.summary span{font-weight:500}
+.sketch *{stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.outline{stroke:var(--edge);fill:var(--paper);stroke-width:1.1}
+.fill{fill:var(--side);stroke:var(--edge);stroke-width:1}
+.rule{fill:none;stroke:var(--rule);stroke-width:1.2}
+.line{fill:none;stroke:currentColor;stroke-width:2}
+.tint{fill:color-mix(in srgb,currentColor 13%,var(--paper));stroke:currentColor;stroke-width:1.1}
+.spot{fill:currentColor;stroke:none}
+@media(max-width:640px){
+ .flow{grid-template-columns:1fr;--geo:clamp(120px,41vw,160px);gap:0;margin:10px 0}
+ .unit,.link{display:grid;align-items:center;justify-items:start;grid-template-columns:var(--geo) minmax(0,1fr);gap:16px;text-align:left}
+ .pic{height:calc(var(--geo) * .64)}
+ .cap{margin:0}
+ .link{height:34px}
+ .link svg{width:32px;transform:rotate(90deg);justify-self:center}
+ .link span{position:static;grid-column:2;grid-row:1;text-align:left}
+ .link svg{grid-column:1;grid-row:1}
+ .summary{align-items:start;gap:8px}
+ label{padding:5px 8px;font-size:14px}
+ .cap strong{font-size:15px}
+ .flow{margin:12px 0 20px}
+}
+@media print {
+  main { padding:0 }
+  h1 { font-size:21px }
+  label, input { display:none }
+  section, section h2 { display:block; break-inside:avoid; font-size:13px }
+  section h2 { font-size:16px; margin-bottom:0 }
+  .flow { --art:80px; margin:8px 0 }
+  .cap strong { font-size:14px }
+  p, .summary { margin:0; padding:4px 0 }
+}
+</style>
+</head>
+<body>
+<main>
+<h1><span>NAL</span> 기능별 처리 과정</h1>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+ <marker id="na-arrow" viewBox="0 0 10 12" refX="9" refY="6" markerWidth="10" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M2 1L9 6L2 11" fill="none" stroke="var(--edge)" stroke-width="1.4"/></marker>
+ <g id="na-screen" class="sketch">
+  <path class="fill" d="M0 91H144l3 4H3ZM144 0l3 4v91l-3-4Z"/>
+  <rect class="outline" width="144" height="91" rx="3"/>
+  <path class="rule" d="M0 15H144"/>
+  <circle class="spot" cx="9" cy="8" r="2"/><circle fill="var(--rule)" cx="16" cy="8" r="2"/><circle fill="var(--rule)" cx="23" cy="8" r="2"/>
+ </g>
+ <g id="na-console" class="sketch">
+  <use href="#na-screen"/>
+  <path class="rule" d="M34 15V91M8 39H26M8 50H22M8 61H26M45 30H91M45 44H136M45 58H136M45 72H136M45 84H136"/>
+  <rect class="spot" x="6" y="23" width="21" height="7" rx="2"/>
+  <path class="line" d="M46 49l4 4 7-8M46 64l4 4 7-8M46 77l4 4 7-8"/>
+  <path class="rule" d="M65 51h40M65 64h31M65 78h42"/>
+  <rect class="tint" x="109" y="24" width="25" height="10" rx="2"/>
+ </g>
+ <g id="na-login" class="sketch">
+  <use href="#na-screen"/>
+  <circle class="tint" cx="72" cy="30" r="8"/>
+  <path class="outline" d="M34 44H110V56H34ZM34 62H110V74H34Z"/>
+  <path class="rule" d="M40 50h32M40 68h25"/>
+  <rect class="spot" x="82" y="78" width="28" height="8" rx="2"/>
+ </g>
+ <g id="na-unit" class="sketch">
+  <path class="outline" d="M0 20L32 0H139L107 20Z"/>
+  <path class="fill" d="M107 20L139 0V19L107 39Z"/>
+  <rect class="outline" y="20" width="107" height="19"/>
+  <path class="rule" d="M10 25v9m5-9v9m5-9v9m5-9v9m5-9v9m5-9v9m5-9v9m5-9v9"/>
+  <circle class="spot" cx="97" cy="29.5" r="3"/>
+  <path class="line" d="M78 29h8"/>
+ </g>
+ <g id="na-server" class="sketch" transform="translate(1 1)">
+  <use href="#na-unit" y="48"/><use href="#na-unit" y="24"/><use href="#na-unit"/>
+  <path class="rule" d="M38 6h32m-38 4h32m-38 4h32"/>
+ </g>
+ <g id="na-db" class="sketch">
+  <path class="outline" d="M16 17H129V74C129 99 16 99 16 74Z"/>
+  <path class="outline" d="M16 37C16 62 129 62 129 37M16 56C16 81 129 81 129 56" fill="none"/>
+  <ellipse class="tint" cx="72.5" cy="17" rx="56.5" ry="16"/>
+  <path class="line" d="M90 42l14-2M90 61l14-2M90 80l14-2"/>
+ </g>
+ <g id="na-ad" class="sketch">
+  <use href="#na-screen"/>
+  <path class="line" d="M72 36V48M24 62V48H120V62M72 48V62"/>
+  <rect class="tint" x="57" y="22" width="30" height="14" rx="3"/>
+  <g id="na-id"><rect class="outline" x="7" y="62" width="34" height="19" rx="2"/><circle class="spot" cx="15" cy="70" r="4"/><path class="rule" d="M23 69h13m-13 5h9"/></g>
+  <use href="#na-id" x="48"/><use href="#na-id" x="96"/>
+ </g>
+ <g id="na-pc" class="sketch">
+  <path class="fill" d="M56 71h32l8 16h10v6H39v-6h10Z"/>
+  <rect class="outline" x="2" y="1" width="140" height="75" rx="4"/>
+  <rect class="rule" x="7" y="6" width="130" height="64" rx="2"/>
+  <path class="spot" d="M47 19h23v18H47Zm27 0h23v18H74ZM47 41h23v18H47Zm27 0h23v18H74Z"/>
+ </g>
+ <g id="na-folder" class="sketch">
+  <path class="fill" d="M4 9H54L65 22H135V88H4Z"/>
+  <path class="outline" d="M14 16H50L62 27H126V80H14Z"/>
+  <path class="tint" d="M4 35H144L135 88H-5Z"/>
+  <path class="line" d="M61 58v-5a8 8 0 1 1 16 0v5"/>
+  <rect class="outline" x="54" y="58" width="30" height="19" rx="3"/>
+  <path class="line" d="M69 66v4"/>
+ </g>
+ <g id="na-approval" class="sketch">
+  <use href="#na-screen"/>
+  <path class="tint" d="M18 26H51L65 40V78H18ZM51 26V40H65Z"/>
+  <path class="line" d="M27 48h25m-25 9h19m-19 9h11"/>
+  <circle class="tint" cx="103" cy="52" r="22"/>
+  <path class="line" d="M92 52l8 8 15-17"/>
+ </g>
+</defs>
+</svg>
+<fieldset>
+<legend>확인할 기능</legend>
+<input type="radio" name="route" id="publish" aria-controls="panel-publish" checked><label for="publish">정책 배포</label>
+<input type="radio" name="route" id="login" aria-controls="panel-login"><label for="login">콘솔 로그인</label>
+<input type="radio" name="route" id="run" aria-controls="panel-run"><label for="run">단기 실행</label>
+<input type="radio" name="route" id="acl" aria-controls="panel-acl"><label for="acl">폴더 권한</label>
+<input type="radio" name="route" id="audit" aria-controls="panel-audit"><label for="audit">감사 기록</label>
+
+<section id="panel-publish" aria-labelledby="title-publish">
+<h2 id="title-publish">정책 배포</h2>
+<div class="flow">
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-console"/></g>
+    </svg>
+    <div class="cap"><strong>관리 콘솔</strong><span>초안 작성 · 독립 검토</span></div>
+  </div>
+  <div class="link">
+    <span>HTTPS 9443</span>
+    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+      <line x1="2%" y1="50%" x2="98%" y2="50%" marker-end="url(#na-arrow)"/>
+    </svg>
+  </div>
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-server"/></g>
+    </svg>
+    <div class="cap"><strong>정책 서버</strong><span>규칙 변환 · Ed25519 서명</span></div>
+  </div>
+  <div class="link">
+    <span>gRPC · mTLS</span>
+    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+      <line x1="2%" y1="50%" x2="98%" y2="50%" marker-end="url(#na-arrow)"/>
+    </svg>
+  </div>
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-pc"/></g>
+    </svg>
+    <div class="cap"><strong>Windows 에이전트</strong><span>서명 검증 · OS 정책 적용</span></div>
+  </div>
+</div>
+<p>정책을 적용한 PC에서도 감사 모드로 설정한 규칙은 차단 대상을 기록합니다. 해당 규칙을 강제 모드로 적용하면 Windows가 실행을 차단합니다.</p>
+<div class="summary"><strong>확인 기준</strong><span>대상 PC의 적용 완료 기록(Applied)과 규칙별 감사·강제 모드</span></div>
+</section>
+
+<section id="panel-login" aria-labelledby="title-login">
+<h2 id="title-login">콘솔 로그인</h2>
+<div class="flow">
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-login"/></g>
+    </svg>
+    <div class="cap"><strong>브라우저</strong><span>AD 계정으로 로그인</span></div>
+  </div>
+  <div class="link">
+    <span>HTTPS 9443</span>
+    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+      <line x1="2%" y1="50%" x2="98%" y2="50%" marker-start="url(#na-arrow)" marker-end="url(#na-arrow)"/>
+    </svg>
+  </div>
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-server"/></g>
+    </svg>
+    <div class="cap"><strong>정책 서버</strong><span>그룹 대조 · 역할 결정</span></div>
+  </div>
+  <div class="link">
+    <span>LDAPS 636</span>
+    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+      <line x1="2%" y1="50%" x2="98%" y2="50%" marker-start="url(#na-arrow)" marker-end="url(#na-arrow)"/>
+    </svg>
+  </div>
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-ad"/></g>
+    </svg>
+    <div class="cap"><strong>Active Directory</strong><span>사용자 인증 · 그룹 확인</span></div>
+  </div>
+</div>
+<p>정책 서버는 AD가 반환한 보안 그룹과 동기화한 목록을 대조합니다. Windows 원격 접속과 웹 콘솔 로그인은 각자 세션을 사용합니다.</p>
+<div class="summary"><strong>확인 기준</strong><span>사용자 인증 결과와 NAL 역할 및 담당 단말 범위</span></div>
+</section>
+
+<section id="panel-run" aria-labelledby="title-run">
+<h2 id="title-run">단기 실행</h2>
+<div class="flow">
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-approval"/></g>
+    </svg>
+    <div class="cap"><strong>Windows 사용자</strong><span>파일 · 실행 인자 신청</span></div>
+  </div>
+  <div class="link">
+    <span>에이전트 경유</span>
+    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+      <line x1="2%" y1="50%" x2="98%" y2="50%" marker-end="url(#na-arrow)"/>
+    </svg>
+  </div>
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-server"/></g>
+    </svg>
+    <div class="cap"><strong>관리자와 정책 서버</strong><span>적용된 규칙 대조 · 승인</span></div>
+  </div>
+  <div class="link">
+    <span>서명된 승인서</span>
+    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+      <line x1="2%" y1="50%" x2="98%" y2="50%" marker-end="url(#na-arrow)"/>
+    </svg>
+  </div>
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-pc"/></g>
+    </svg>
+    <div class="cap"><strong>Windows 브로커</strong><span>조건 재검사 · 실행 시작</span></div>
+  </div>
+</div>
+<p>단말에 이미 적용된 규칙 안에서 한 번 실행할 수 있습니다. 브로커는 파일과 인자를 다시 확인하고 필요한 동의를 받은 뒤 실행 전에 사용 횟수를 차감합니다.</p>
+<div class="summary"><strong>확인 기준</strong><span>승인서 설치, 사용 횟수 차감, 프로세스 ID 또는 실패 기록</span></div>
+</section>
+
+<section id="panel-acl" aria-labelledby="title-acl">
+<h2 id="title-acl">폴더 권한</h2>
+<div class="flow">
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-folder"/></g>
+    </svg>
+    <div class="cap"><strong>사용자 신청</strong><span>대상 · 범위 · 기간 지정</span></div>
+  </div>
+  <div class="link">
+    <span>에이전트 경유</span>
+    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+      <line x1="2%" y1="50%" x2="98%" y2="50%" marker-end="url(#na-arrow)"/>
+    </svg>
+  </div>
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-console"/></g>
+    </svg>
+    <div class="cap"><strong>관리 콘솔</strong><span>결재 · 변경 검토 · 발행</span></div>
+  </div>
+  <div class="link">
+    <span>서명된 정책</span>
+    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+      <line x1="2%" y1="50%" x2="98%" y2="50%" marker-end="url(#na-arrow)"/>
+    </svg>
+  </div>
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-folder"/></g>
+    </svg>
+    <div class="cap"><strong>Windows 에이전트</strong><span>NTFS 권한 부여 · 회수</span></div>
+  </div>
+</div>
+<p>승인한 변경을 정책으로 발행하면 에이전트가 폴더 접근 권한을 조정합니다. 기간이 끝나면 남은 승인과 기존 권한을 반영해 다시 계산합니다.</p>
+<div class="summary"><strong>확인 기준</strong><span>대상별 적용 결과와 하위 항목의 제외·부분 적용 여부</span></div>
+</section>
+
+<section id="panel-audit" aria-labelledby="title-audit">
+<h2 id="title-audit">감사 기록</h2>
+<div class="flow">
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-pc"/></g>
+    </svg>
+    <div class="cap"><strong>Windows 이벤트</strong><span>코드 무결성 · 앱 · 보안</span></div>
+  </div>
+  <div class="link">
+    <span>이벤트 수집</span>
+    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+      <line x1="2%" y1="50%" x2="98%" y2="50%" marker-end="url(#na-arrow)"/>
+    </svg>
+  </div>
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-db"/></g>
+    </svg>
+    <div class="cap"><strong>에이전트 대기열</strong><span>SQLite · 순번과 해시</span></div>
+  </div>
+  <div class="link">
+    <span>전송 · 확인</span>
+    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">
+      <line x1="2%" y1="50%" x2="98%" y2="50%" marker-start="url(#na-arrow)" marker-end="url(#na-arrow)"/>
+    </svg>
+  </div>
+  <div class="unit">
+    <svg class="pic" viewBox="0 0 208 116" aria-hidden="true">
+      <g transform="matrix(1 .25 -.55 .68 57 7)"><use href="#na-console"/></g>
+    </svg>
+    <div class="cap"><strong>정책 서버와 콘솔</strong><span>이벤트 저장 · 감사 조회</span></div>
+  </div>
+</div>
+<p>서버가 이벤트를 저장한 뒤 단말에 수신 확인을 보냅니다. 에이전트는 순번과 해시가 일치하면 전송 대기열에서 해당 묶음을 제거합니다.</p>
+<div class="summary"><strong>확인 기준</strong><span>서버의 수신 확인, PC에 남은 미전송 건과 채널 오류</span></div>
+</section>
+</fieldset>
+</main>
+</body>
+</html>

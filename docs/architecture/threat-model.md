@@ -1,6 +1,8 @@
 # 위협 모델과 우회 벡터별 대응
 
-- 상위 문서: [architecture.md](../architecture.md)
+> [!NOTE]
+> 이 위협 모델에는 초기 설계에서 제안한 방어 수단과 검증 과제가 포함됩니다. 현재 구현은 [기술 스택과 작동 원리](../architecture.md), 검증 범위는 [감사 요약](../security/security-audit-summary.md)과 [운영 검증 결과](operations-validation.md)에서 확인하세요.
+
 - 선행: [windows-exec-control-mechanisms.md §4](../research/windows-exec-control-mechanisms.md#4-위협-모델-메커니즘별-주요-우회-벡터-방어-관점)
 - 이 문서는 **NAL이 막아야 할 위협**을 방어 관점으로만 다룬다. 공격 절차는 적지 않는다.
 
@@ -58,14 +60,14 @@
 | **브로커 IPC 스푸핑: 클라이언트 신원 위조** | T-M | 신원은 파이프 토큰에서만. 메시지 필드 무시 | [epm-broker.md §7](epm-broker.md#7-ipc-설계) |
 | **브로커 IPC 스푸핑: 파이프 선점·가짜 서버** | T-M | 부팅 초기 첫 인스턴스 생성, 사용자에게 인스턴스 생성 권한 없음, 클라이언트는 첫 쓰기 전에 서버 PID를 SCM 서비스 PID와 대조 | 같음 |
 | **확인 UI 위조·자동 클릭** | T-M | 승인 결과는 브로커가 만든 High IL 프로세스에서 온 것만 인정. UIPI가 Medium의 입력 주입 차단 | [epm-broker.md §6](epm-broker.md#6-상승-처리-순서) |
-| **부모 PID 위조** (`PROC_THREAD_ATTRIBUTE_PARENT_PROCESS`) | T-M | 판정에 부모 프로세스를 쓰지 않음. 상승 자손 추적은 잡 객체(위조 불가). ETW 이벤트 헤더의 실제 생성자와 부모 필드 비교로 위조 탐지 | [windows-agent.md §5.1](windows-agent.md#51-수집원) |
+| **부모 PID 위조** (`PROC_THREAD_ATTRIBUTE_PARENT_PROCESS`) | T-M | 브로커는 파이프 호출자의 신원을 확인합니다. 초기 설계에서 제안한 ETW 기반 비교는 현재 이벤트 수집 범위에 포함되지 않습니다. | [현재 수집 채널](windows-agent.md#이벤트-수집과-감사) |
 | **명령줄 인자 주입** (허용된 상승 앱에 악성 인자) | T-U, T-M | 규칙의 `ArgConstraint`(없음/정확/접두/허용 목록), 브로커가 argv 배열로 명령줄 직접 조립. 인자가 자유로운 상승은 린트 경고 | [policy-model-and-protocol.md §1.1](policy-model-and-protocol.md#11-규칙-rule) |
 | **상승 앱의 자식 프로세스·파일 열기 대화상자** | T-U | 표식 SID AppLocker 거부(셸, 스크립트 호스트, LOLBin, 상승 탐색기), `nochild` 템플릿, 잡 객체 기록, WDAC 천장 | [epm-broker.md §5.2](epm-broker.md#52-자식-프로세스-통제-결정-a8) |
 | **DLL 하이재킹** (상승 앱 폴더·`PATH`·`TEMP`·현재 디렉터리) | T-M | 스테이징, 완화 속성(원격·Low 이미지 금지, System32 우선), `PATH` 정화, 관리자 전용 `TEMP`, WDAC DLL 통제 | [epm-broker.md §5.3](epm-broker.md#53-dll-하이재킹환경-정화) |
 | 같은 세션 주입·UI 자동화로 상승 프로세스 탈취 | T-M | High IL(MIC no-write-up/no-read-up), UIPI, 기본 DACL에서 사용자 SID 제외, 별도 LUID(E1) | [epm-broker.md §5.1](epm-broker.md#51-같은-세션-격리-결정-a7-주인-확인-q3) |
 | HKCU 설정을 통한 상승 앱 조종 | T-M | 근본 해결 불가. 표식 SID 대상 사용자 프로필 DLL 로드 거부(M2 옵션), 상승 규칙 최소화 | 같음 |
 | MSI 커스텀 액션 (SYSTEM으로 실행) | T-E | MSI 상승은 해시·게시자 규칙만, 경로 규칙 금지 | [epm-broker.md §5.3](epm-broker.md#53-dll-하이재킹환경-정화) |
-| 승인 요청 폭주, 사회공학 사유 | T-U, T-M | 사용자·세션별 속도 제한, 승인 화면에 파일 사실(서명자, 해시, MOTW 출처, 인벤토리상 다른 기기 관측 여부) 표시 | [policy-server.md §7](policy-server.md#7-승인-워크플로) |
+| 승인 요청 폭주, 사회공학 사유 | T-U, T-M | 사용자·세션별 속도 제한, 승인 화면에 파일 사실(서명자, 해시, MOTW 출처, 인벤토리상 다른 기기 관측 여부) 표시 | [결재와 정책 발행](policy-server.md#결재와-정책-발행) |
 | Grant 재사용·다른 기기 전용 | T-U | Grant는 호스트·사용자·파일 해시·템플릿·만료·사용 횟수에 묶이고 nonce 일회성 | [policy-model-and-protocol.md §4](policy-model-and-protocol.md#4-정책-서명과-검증-흐름) |
 
 ### 4.3 에이전트·정책 무결성

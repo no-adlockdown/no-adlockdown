@@ -1,4 +1,26 @@
-# Windows 10 / 11 호환성 설계
+# Windows 10·11 실행 정책 적용 경로
+
+[에이전트 동작](windows-agent.md) · [배포 전 확인](../manual/admin.md#배포-전-확인) · [확인한 소스](rust-workspace.md#공개-소스-기준)
+
+## v2 에이전트가 경로를 선택하는 방법
+
+Windows 10과 11은 같은 정책 모델을 사용합니다. 실제 적용 수단은 단말이 제공하는 기능과 준비된 파일에 따라 결정됩니다.
+
+| 대상 | 현재 처리 경로 | 확인 사항 |
+|---|---|---|
+| WDAC 파일 준비 | 복구 매니페스트가 없는 감사 정책은 단말에서 ConfigCI로 XML을 변환합니다. 복구 키트를 쓰는 정책은 대상 빌드의 정상·비상 파일을 검증합니다. | 정책 ID, 기본 정책 ID, 버전과 파일 해시 |
+| WDAC 설치 | CiTool이 있으면 이를 사용합니다. 없으면 ApplicationControl WMI Bridge를 확인합니다. Bridge를 사용할 수 없을 때는 미리 준비한 RefreshPolicy와 정책 파일 배치 경로가 필요합니다. | 설치한 정책의 활성 상태와 버전, 적용 파일 |
+| AppLocker | 에이전트가 로컬 그룹 정책을 통해 규칙 모음을 관리합니다. | 로컬 정책과 실효 정책의 일치, 기존 규칙 소유 범위, 적용 후 다시 읽은 결과 |
+| 사용자 신청 | Windows 10은 탐색기 메뉴, Windows 11은 기본적으로 **추가 옵션 표시** 아래의 항목을 사용합니다. | [Windows 11 신청 화면](../manual/windows11.md) |
+
+**WMI Bridge는 위 WDAC 설치 경로 중 하나입니다.** AppLocker의 v2 경로는 로컬 그룹 정책입니다. 기존 그룹 정책과 충돌하면 해당 단말의 적용 오류를 확인합니다.
+
+[WDAC 설치](https://github.com/no-adlockdown/nal-agent/blob/4676f6c451637e5c9f1651ce3d3f0b8437e8bc9c/crates/wdac-engine/src/windows.rs#L368) · [감사 정책 변환](https://github.com/no-adlockdown/nal-agent/blob/4676f6c451637e5c9f1651ce3d3f0b8437e8bc9c/crates/wdac-engine/src/windows.rs#L485) · [AppLocker 규칙 대조](https://github.com/no-adlockdown/nal-agent/blob/4676f6c451637e5c9f1651ce3d3f0b8437e8bc9c/crates/wdac-engine/src/windows.rs#L222) · [로컬 정책 적용](https://github.com/no-adlockdown/nal-winbase/blob/d9331dd83c5b0d9da45a1824ab92c6b41cf0d187/crates/win-common/src/win32/local_gpo.rs#L287)
+
+아래 초안의 에디션 비교와 배포 후보에는 미검증 가정이 포함됩니다. 실제 지원 판정에는 [검증 범위](operations-validation.md)를 함께 확인하세요.
+
+<details>
+<summary>초기 설계와 검토 항목 보기 · 2026년 12월 5일</summary>
 
 - 상위 문서: [architecture.md](../architecture.md)
 - 관련: [windows-agent.md](windows-agent.md) (오케스트레이션 엔진), [policy-model-and-protocol.md](policy-model-and-protocol.md) (규칙 → WDAC/AppLocker 컴파일)
@@ -251,3 +273,5 @@ pub struct OsCapabilities {
 ## 8. 검증
 
 Win10·Win11 각각에서 확인할 항목은 [roadmap-and-lab.md](roadmap-and-lab.md)의 스파이크 S1~S6과 E2E 시나리오 표에 OS 열로 정리했다.
+
+</details>
